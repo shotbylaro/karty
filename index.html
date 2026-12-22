@@ -46,7 +46,8 @@
 <div id="seznam"></div>
 <p class="note" id="prazdno">Zatím tu nic není. Přidej první kartu: opiš číslo pod čárovým kódem, nebo ji vyfoť.</p>
 <button type="button" class="btn" id="pridat">Přidat kartu</button>
-<p class="note">Karty zůstávají jen v tomhle telefonu. Když smažeš data prohlížeče, zmizí.</p>
+<p class="note" id="zaloha" role="status"></p>
+<button type="button" class="btn tichy" id="zapnoutZalohu">Zapnout zálohu</button>
 
 <dialog id="ukaz">
   <h2 id="jmeno"></h2>
@@ -95,6 +96,13 @@ function tyden(den, ted = new Date()) {
 }
 const zapnuto = (u, den, ted) => u.tyden === tyden(den, ted);
 
+// První spojení se zálohou nic nezahodí: karty ze serveru a z telefonu se sečtou.
+const klicKarty = k => `${k.nazev}|${k.cislo}|${(k.foto || "").length}`;
+function sloucit(zeServeru, zTelefonu) {
+  const mam = new Set(zeServeru.map(klicKarty));
+  return [...zeServeru, ...zTelefonu.filter(k => !mam.has(klicKarty(k)))];
+}
+
 // vrací řetězec modulů: 1 = černý, 0 = bílý
 function moduly(cislo) {
   if (/^\d{13}$/.test(cislo) && kontrolni(cislo) === +cislo[12]) {
@@ -122,9 +130,56 @@ const BARVY = ["#c8323c", "#1f7a4d", "#2457c5", "#8a3fb0", "#b5621b", "#0f7884"]
 let karty = [], otevrena = null;
 try { karty = JSON.parse(localStorage.getItem(KLIC)) || []; } catch {}
 
-function ulozit() {
-  try { localStorage.setItem(KLIC, JSON.stringify(karty)); return true; }
+const API = "https://jjlqudkxwqvuhitiqicr.supabase.co/functions/v1/vinted", KOD = "karty-kod", SYNC = "karty-sync";
+// cas = verze zálohy, kterou telefon naposled viděl; zmena = něco ještě není nahrané
+let sync = { cas: 0, zmena: false }, verze = 0, casovac, bezi = false;
+try { sync = { ...sync, ...JSON.parse(localStorage.getItem(SYNC)) }; } catch {}
+
+function zapis() {
+  try { localStorage.setItem(KLIC, JSON.stringify(karty)); localStorage.setItem(SYNC, JSON.stringify(sync)); return true; }
   catch { return false; }
+}
+
+function ulozit() {
+  verze++; sync.zmena = true;
+  clearTimeout(casovac); casovac = setTimeout(zalohuj, 1500);
+  return zapis();
+}
+
+async function volej(telo) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-kod": localStorage.getItem(KOD) || "" }, body: JSON.stringify(telo) })
+    .catch(() => { throw new Error("nejde se připojit"); });
+  if (r.status === 401) { localStorage.removeItem(KOD); throw new Error("špatný kód"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.chyba || "chyba " + r.status);
+  return j;
+}
+
+function stavZalohy(text) {
+  $("zaloha").textContent = text;
+  $("zapnoutZalohu").hidden = !!localStorage.getItem(KOD);
+}
+
+// shortcut: dva telefony upravené naráz = vyhraje ten, co nahrál později; slučování po kartách až to bude potřeba
+async function zalohuj() {
+  if (!localStorage.getItem(KOD)) return stavZalohy("Karty jsou zatím jen v tomhle telefonu.");
+  if (bezi) return;
+  bezi = true;
+  try {
+    const server = (await volej({ rezim: "karty" })).data;
+    const poprve = !sync.cas;
+    if (server && !poprve && !sync.zmena && server.cas > sync.cas) {
+      $("ukaz").close(); karty = server.karty; sync.cas = server.cas; zapis(); vykresli();
+    } else if (poprve || sync.zmena || !server) {
+      if (server && poprve) { karty = sloucit(server.karty, karty); vykresli(); }
+      const moje = verze, cas = Date.now();
+      await volej({ rezim: "karty", data: { cas, karty } });
+      sync.cas = cas; sync.zmena = verze !== moje; zapis();
+      if (sync.zmena) casovac = setTimeout(zalohuj, 1500);
+    }
+    stavZalohy("Zálohováno na serveru.");
+  } catch (e) { stavZalohy("Nezálohováno: " + e.message + "."); }
+  bezi = false;
 }
 
 const den = k => k.den ?? 1;
@@ -181,7 +236,12 @@ $("pridatUkol").onclick = () => {
 };
 $("den").onchange = () => { otevrena.den = +$("den").value; ulozit(); vykresliUkoly(); vykresli(); };
 // appka otevřená přes noc: po návratu přepočítat, co už se vynulovalo
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { vykresli(); if ($("ukaz").open) vykresliUkoly(); } });
+$("zapnoutZalohu").onclick = () => {
+  const kod = (prompt("Přístupový kód (stejný jako u Vinted checkeru)") || "").trim();
+  if (!kod) return;
+  localStorage.setItem(KOD, kod); stavZalohy("Zálohuju…"); zalohuj();
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { zalohuj(); vykresli(); if ($("ukaz").open) vykresliUkoly(); } });
 document.querySelectorAll("[data-zavrit]").forEach(b => b.onclick = () => b.closest("dialog").close());
 $("pridat").onclick = () => { for (const i of ["nNazev", "nCislo", "nFoto"]) $(i).value = ""; $("chyba").textContent = ""; $("nova").showModal(); };
 $("smazat").onclick = () => {
@@ -200,7 +260,7 @@ $("ulozit").onclick = async () => {
   if (!ulozit()) { karty.pop(); return chyba("V telefonu už není místo. Smaž starou kartu s fotkou."); }
   vykresli(); $("nova").close();
 };
-vykresli();
+vykresli(); zalohuj();
 </script>
 </body>
 </html>

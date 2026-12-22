@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const zdroj = readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="kod">(.*?)<\/script>/s)[1];
-const { C128, moduly, kontrolni, tyden, zapnuto } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto };')();
+const { C128, moduly, kontrolni, tyden, zapnuto, sloucit } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto, sloucit };')();
 assert.equal(C128.length, 107);
 assert.equal(new Set(C128).size, 107);
 C128.forEach((v, i) => assert.equal([...v].reduce((s, c) => s + +c, 0), i === 106 ? 13 : 11, `vzor ${i}`));
@@ -17,4 +17,7 @@ assert.equal(tyden(3, d('2026-12-22')), '2026-12-16'); // reset ve středu
 assert.equal(tyden(0, d('2027-01-02')), '2026-12-27'); // přes Nový rok
 const u = { tyden: '2026-12-21' };
 assert.ok(zapnuto(u, 1, d('2026-12-27')) && !zapnuto(u, 1, d('2026-12-28')));
+const A = { nazev: 'Albert', cislo: '1' }, B = { nazev: 'dm', cislo: '2' };
+assert.deepEqual(sloucit([A], [{ ...A }, B]), [A, B]);
+assert.deepEqual(sloucit([A], []), [A]); // prázdný telefon zálohu nesmaže
 console.log('ok');
