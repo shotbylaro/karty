@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141a2e">
+<title>Karty</title>
+<style>
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { overflow-x:hidden; overscroll-behavior-x:none; touch-action:pan-y; }
+  body { margin:0 auto; max-width:560px; background:#141a2e; color:#fff; font:16px/1.4 -apple-system, system-ui, sans-serif; padding:max(20px, env(safe-area-inset-top)) 16px 40px; overflow-wrap:anywhere; }
+  h1 { font-size:34px; font-weight:900; margin:4px 0 16px; }
+  .note { color:#aab2cc; font-size:14px; }
+  /* karty se skládají přes sebe jako v peněžence */
+  #seznam button { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; width:100%; min-height:104px; margin-top:-22px; border:0; border-radius:18px; padding:16px 18px; font:inherit; text-align:left; color:#fff; box-shadow:0 -4px 14px rgba(0,0,0,.35); cursor:pointer; }
+  #seznam button:first-child { margin-top:0; }
+  #seznam button:last-child { min-height:150px; }
+  #seznam strong { font-size:22px; }
+  .btn { display:block; width:100%; text-align:center; border:0; border-radius:14px; padding:14px; margin-top:10px; font:inherit; font-weight:800; background:#fff; color:#141a2e; text-decoration:none; cursor:pointer; }
+  .btn.tichy { background:#232b47; color:#fff; }
+  label { display:block; font-size:13px; color:#aab2cc; margin:12px 0 4px; }
+  input { width:100%; border:0; border-radius:12px; padding:13px; font:inherit; background:#232b47; color:#fff; }
+  dialog { width:100%; max-width:560px; max-height:100%; height:100%; margin:0 auto; border:0; padding:max(20px, env(safe-area-inset-top)) 16px 40px; background:#141a2e; color:#fff; overflow-x:hidden; }
+  #kodPlocha { background:#fff; color:#000; border-radius:16px; padding:22px 8px; text-align:center; }
+  #kodPlocha svg { width:100%; height:150px; display:block; }
+  #kodPlocha img { max-width:100%; max-height:55vh; }
+  #cisloText { font:600 18px ui-monospace, Menlo, monospace; margin-top:10px; letter-spacing:1px; }
+  h2 { font-size:26px; margin:0 0 12px; }
+  h3 { font-size:18px; margin:20px 0 6px; }
+  .ukol { display:flex; align-items:center; gap:10px; background:#232b47; border-radius:12px; padding:10px 12px; margin-top:6px; }
+  .ukol label { flex:1; display:flex; align-items:center; gap:10px; margin:0; font-size:16px; color:#fff; }
+  .ukol input { width:24px; height:24px; flex:none; }
+  .ukol button { border:0; background:none; color:#aab2cc; font:inherit; font-size:20px; }
+  .radek { display:flex; gap:8px; margin-top:6px; }
+  .radek input { flex:1; min-width:0; }
+  .radek .btn { width:auto; flex:none; margin:0; }
+  select { width:100%; border:0; border-radius:12px; padding:13px; font:inherit; background:#232b47; color:#fff; }
+  #ceka { background:#ffd23f; color:#141a2e; border-radius:14px; padding:12px 14px; margin-bottom:14px; font-weight:700; }
+</style>
+</head>
+<body>
+<h1>Karty</h1>
+<p id="ceka" hidden></p>
+<div id="seznam"></div>
+<p class="note" id="prazdno">Zatím tu nic není. Přidej první kartu: opiš číslo pod čárovým kódem, nebo ji vyfoť.</p>
+<button type="button" class="btn" id="pridat">Přidat kartu</button>
+<p class="note">Karty zůstávají jen v tomhle telefonu. Když smažeš data prohlížeče, zmizí.</p>
+
+<dialog id="ukaz">
+  <h2 id="jmeno"></h2>
+  <div id="kodPlocha"></div>
+  <p class="note">U pokladny si zesvětli displej.</p>
+  <h3>K zapnutí tento týden</h3>
+  <div id="ukoly"></div>
+  <div class="radek"><input id="novyUkol" aria-label="Nová věc k zapnutí" placeholder="např. extra body na pečivo"><button type="button" class="btn" id="pridatUkol">Přidat</button></div>
+  <label for="den">Fajfky se mažou každé</label>
+  <select id="den"><option value="1">pondělí</option><option value="2">úterý</option><option value="3">středu</option><option value="4">čtvrtek</option><option value="5">pátek</option><option value="6">sobotu</option><option value="0">neděli</option></select>
+  <label for="kredit">Body nebo kredit</label>
+  <input id="kredit" placeholder="např. 340 bodů">
+  <label for="poznamka">Poznámka nebo akce</label>
+  <input id="poznamka" placeholder="např. kupon do pátku">
+  <a class="btn tichy" id="letak" target="_blank" rel="noopener noreferrer">Najít leták ↗</a>
+  <button type="button" class="btn" data-zavrit>Zavřít</button>
+  <button type="button" class="btn tichy" id="smazat">Smazat kartu</button>
+</dialog>
+
+<dialog id="nova">
+  <h2>Nová karta</h2>
+  <label for="nNazev">Obchod</label>
+  <input id="nNazev" list="obchody" autocomplete="off">
+  <datalist id="obchody"><option>Albert</option><option>Lidl Plus</option><option>Kaufland</option><option>Billa</option><option>Tesco Clubcard</option><option>dm</option><option>Teta</option><option>Rossmann</option><option>Ikea Family</option><option>Decathlon</option></datalist>
+  <label for="nCislo">Číslo pod čárovým kódem</label>
+  <input id="nCislo" autocomplete="off">
+  <label for="nFoto">Nebo fotka karty (QR kód a jiné)</label>
+  <input id="nFoto" type="file" accept="image/*">
+  <p class="note" id="chyba" role="alert"></p>
+  <button type="button" class="btn" id="ulozit">Uložit kartu</button>
+  <button type="button" class="btn tichy" data-zavrit>Zrušit</button>
+</dialog>
+
+<script id="kod">
+// Čárové kódy bez knihovny: EAN-13 pro platné 13místné číslo, jinak Code 128 B.
+const C128 = "212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112".split(" ");
+const L = "0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011".split(" ");
+const PARITA = "LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL".split(" ");
+
+const kontrolni = d => (10 - [...d.slice(0, 12)].reduce((s, c, i) => s + c * (i % 2 ? 3 : 1), 0) % 10) % 10;
+
+// Začátek aktuálního týdne (poslední den resetu, 0 = neděle) jako "2026-12-21".
+function tyden(den, ted = new Date()) {
+  const d = new Date(ted.getFullYear(), ted.getMonth(), ted.getDate() - (ted.getDay() - den + 7) % 7);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const zapnuto = (u, den, ted) => u.tyden === tyden(den, ted);
+
+// vrací řetězec modulů: 1 = černý, 0 = bílý
+function moduly(cislo) {
+  if (/^\d{13}$/.test(cislo) && kontrolni(cislo) === +cislo[12]) {
+    const R = d => [...L[d]].map(b => 1 - b).join("");
+    const G = d => [...R(d)].reverse().join("");
+    const leva = [...cislo.slice(1, 7)].map((d, i) => PARITA[cislo[0]][i] === "L" ? L[d] : G(d)).join("");
+    return "101" + leva + "01010" + [...cislo.slice(7)].map(R).join("") + "101";
+  }
+  const hodnoty = [104, ...[...cislo].map(c => c.charCodeAt(0) - 32)];
+  hodnoty.push(hodnoty.reduce((s, h, i) => s + h * Math.max(i, 1), 0) % 103, 106);
+  return hodnoty.map(h => [...C128[h]].map((s, i) => (i % 2 ? "0" : "1").repeat(+s)).join("")).join("");
+}
+
+function svg(cislo) {
+  const m = moduly(cislo), tiche = 11;
+  let cesta = "";
+  for (const u of m.matchAll(/1+/g)) cesta += `M${u.index + tiche} 0h${u[0].length}v1h-${u[0].length}z`;
+  return `<svg viewBox="0 0 ${m.length + 2 * tiche} 1" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Čárový kód"><path fill="#000" d="${cesta}"/></svg>`;
+}
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const KLIC = "karty-v1";
+const BARVY = ["#c8323c", "#1f7a4d", "#2457c5", "#8a3fb0", "#b5621b", "#0f7884"];
+let karty = [], otevrena = null;
+try { karty = JSON.parse(localStorage.getItem(KLIC)) || []; } catch {}
+
+function ulozit() {
+  try { localStorage.setItem(KLIC, JSON.stringify(karty)); return true; }
+  catch { return false; }
+}
+
+const den = k => k.den ?? 1;
+const ceka = k => (k.ukoly || []).filter(u => !zapnuto(u, den(k))).length;
+
+function vykresli() {
+  const zbyva = karty.filter(ceka).map(k => `${k.nazev} (${ceka(k)})`);
+  $("ceka").textContent = "Zapni si: " + zbyva.join(", "); $("ceka").hidden = !zbyva.length;
+  $("seznam").replaceChildren(...karty.map(k => {
+    const b = document.createElement("button"), n = document.createElement("strong"), t = document.createElement("span");
+    b.type = "button"; b.style.background = k.barva; n.textContent = k.nazev; t.textContent = [k.kredit, ceka(k) ? "zapnout " + ceka(k) : ""].filter(Boolean).join(", ");
+    b.append(n, t); b.onclick = () => ukaz(k); return b;
+  }));
+  $("prazdno").hidden = karty.length > 0;
+}
+
+function vykresliUkoly() {
+  const k = otevrena;
+  $("ukoly").replaceChildren(...(k.ukoly || []).map(u => {
+    const r = document.createElement("div"), l = document.createElement("label"), c = document.createElement("input"), t = document.createElement("span"), x = document.createElement("button");
+    r.className = "ukol"; c.type = "checkbox"; c.checked = zapnuto(u, den(k)); t.textContent = u.text;
+    c.onchange = () => { u.tyden = c.checked ? tyden(den(k)) : ""; ulozit(); vykresli(); };
+    x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Smazat " + u.text);
+    x.onclick = () => { k.ukoly = k.ukoly.filter(v => v !== u); ulozit(); vykresliUkoly(); vykresli(); };
+    l.append(c, t); r.append(l, x); return r;
+  }));
+}
+
+function ukaz(k) {
+  otevrena = k;
+  $("jmeno").textContent = k.nazev;
+  if (k.foto) { const i = new Image(); i.src = k.foto; i.alt = "Fotka karty " + k.nazev; $("kodPlocha").replaceChildren(i); }
+  else $("kodPlocha").innerHTML = svg(k.cislo);
+  if (k.cislo) { const d = document.createElement("div"); d.id = "cisloText"; d.textContent = k.cislo; $("kodPlocha").append(d); }
+  $("kredit").value = k.kredit || ""; $("poznamka").value = k.poznamka || "";
+  $("letak").href = "https://www.google.com/search?q=" + encodeURIComponent(k.nazev + " leták");
+  $("den").value = den(k); $("novyUkol").value = ""; vykresliUkoly();
+  $("ukaz").showModal();
+}
+
+async function zmensi(soubor) {
+  const img = new Image(); img.src = URL.createObjectURL(soubor); await img.decode();
+  const p = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = img.width * p; c.height = img.height * p; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+
+for (const pole of ["kredit", "poznamka"]) $(pole).oninput = () => { otevrena[pole] = $(pole).value; ulozit(); vykresli(); };
+$("pridatUkol").onclick = () => {
+  const text = $("novyUkol").value.trim().slice(0, 80);
+  if (!text) return;
+  (otevrena.ukoly ||= []).push({ text, tyden: "" });
+  $("novyUkol").value = ""; ulozit(); vykresliUkoly(); vykresli();
+};
+$("den").onchange = () => { otevrena.den = +$("den").value; ulozit(); vykresliUkoly(); vykresli(); };
+// appka otevřená přes noc: po návratu přepočítat, co už se vynulovalo
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { vykresli(); if ($("ukaz").open) vykresliUkoly(); } });
+document.querySelectorAll("[data-zavrit]").forEach(b => b.onclick = () => b.closest("dialog").close());
+$("pridat").onclick = () => { for (const i of ["nNazev", "nCislo", "nFoto"]) $(i).value = ""; $("chyba").textContent = ""; $("nova").showModal(); };
+$("smazat").onclick = () => {
+  if (!confirm("Smazat kartu " + otevrena.nazev + "? Nejde to vrátit.")) return;
+  karty = karty.filter(k => k !== otevrena); ulozit(); vykresli(); $("ukaz").close();
+};
+$("ulozit").onclick = async () => {
+  const nazev = $("nNazev").value.trim(), cislo = $("nCislo").value.replace(/\s/g, ""), soubor = $("nFoto").files[0];
+  const chyba = t => { $("chyba").textContent = t; };
+  if (!nazev) return chyba("Napiš, z jakého obchodu karta je.");
+  if (!cislo && !soubor) return chyba("Opiš číslo karty, nebo přidej fotku.");
+  if (!soubor && !/^[\x20-\x7e]{3,40}$/.test(cislo)) return chyba("Číslo má mít 3 až 40 znaků bez diakritiky.");
+  let foto = "";
+  try { if (soubor) foto = await zmensi(soubor); } catch { return chyba("Fotku nejde otevřít, zkus jinou."); }
+  karty.push({ nazev, cislo, foto, kredit: "", poznamka: "", barva: BARVY[karty.length % BARVY.length] });
+  if (!ulozit()) { karty.pop(); return chyba("V telefonu už není místo. Smaž starou kartu s fotkou."); }
+  vykresli(); $("nova").close();
+};
+vykresli();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+// node test.mjs: tabulka Code 128 a EAN-13 z index.html
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const zdroj = readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="kod">(.*?)<\/script>/s)[1];
+const { C128, moduly, kontrolni, tyden, zapnuto } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto };')();
+assert.equal(C128.length, 107);
+assert.equal(new Set(C128).size, 107);
+C128.forEach((v, i) => assert.equal([...v].reduce((s, c) => s + +c, 0), i === 106 ? 13 : 11, `vzor ${i}`));
+assert.equal(kontrolni('400638133393'), 1);
+assert.equal(moduly('4006381333931').length, 95);
+assert.equal(moduly('4006381333932').length, 11 * 15 + 13); // špatná kontrolní číslice -> Code 128
+assert.equal(moduly('AB12').length, 11 * 6 + 13);
+const d = (x) => new Date(x + 'T12:00:00');
+assert.equal(tyden(1, d('2026-12-23')), '2026-12-21'); // středa -> pondělí
+assert.equal(tyden(1, d('2026-12-21')), '2026-12-21');
+assert.equal(tyden(3, d('2026-12-22')), '2026-12-16'); // reset ve středu
+assert.equal(tyden(0, d('2027-01-02')), '2026-12-27'); // přes Nový rok
+const u = { tyden: '2026-12-21' };
+assert.ok(zapnuto(u, 1, d('2026-12-27')) && !zapnuto(u, 1, d('2026-12-28')));
+console.log('ok');
