@@ -89,6 +89,8 @@
     <div id="kodPlocha"></div>
     <p class="note">U pokladny si zesvětli displej.</p>
     <button type="button" class="btn tichy" id="prepnoutKod"></button>
+    <button type="button" class="btn tichy" id="prepnoutFoto"></button>
+    <button type="button" class="btn tichy" id="doplnitCislo"></button>
   </div>
   <details id="zbytek">
   <summary>Kupony, body a poznámka</summary>
@@ -231,6 +233,10 @@ const OBCHODY = {
 const klicObchodu = nazev => nazev.trim().toLowerCase().split(/\s+/)[0];
 const obchod = nazev => Object.hasOwn(OBCHODY, klicObchodu(nazev)) ? OBCHODY[klicObchodu(nazev)] : undefined;
 
+const platneCislo = c => /^[\x20-\x7e]{3,40}$/.test(c || "");
+// karty uložené dřív, než appka uměla QR, pole qr nemají: rozhodne obchod
+const jeQr = k => k.qr ?? !!obchod(k.nazev)?.qr;
+
 // vrací řetězec modulů: 1 = černý, 0 = bílý
 function moduly(cislo) {
   if (/^\d{13}$/.test(cislo) && kontrolni(cislo) === +cislo[12]) {
@@ -259,7 +265,7 @@ function svg(cislo) {
 const $ = id => document.getElementById(id);
 const KLIC = "karty-v1";
 const BARVY = ["#c8323c", "#1f7a4d", "#2457c5", "#8a3fb0", "#b5621b", "#0f7884"];
-let karty = [], otevrena = null;
+let karty = [], otevrena = null, fotka = false;
 try { karty = JSON.parse(localStorage.getItem(KLIC)) || []; } catch {}
 
 const API = "https://jjlqudkxwqvuhitiqicr.supabase.co/functions/v1/vinted", KOD = "karty-kod", SYNC = "karty-sync";
@@ -351,16 +357,20 @@ function vykresliUkoly() {
   }));
 }
 
+// Fotka se ukáže, jen když karta nemá číslo, nebo na přání; uložená zůstává.
 function vykresliKod() {
-  const k = otevrena;
-  if (k.foto) { const i = new Image(); i.src = k.foto; i.alt = "Fotka karty " + k.nazev; $("kodPlocha").replaceChildren(i); }
-  else $("kodPlocha").innerHTML = k.qr ? svgQr(k.cislo) : svg(k.cislo);
+  const k = otevrena, kod = platneCislo(k.cislo), foto = k.foto && (fotka || !kod);
+  if (foto) { const i = new Image(); i.src = k.foto; i.alt = "Fotka karty " + k.nazev; $("kodPlocha").replaceChildren(i); }
+  else $("kodPlocha").innerHTML = jeQr(k) ? svgQr(k.cislo) : svg(k.cislo);
   if (k.cislo) { const d = document.createElement("div"); d.id = "cisloText"; d.textContent = k.cislo; $("kodPlocha").append(d); }
-  $("prepnoutKod").hidden = !!k.foto; $("prepnoutKod").textContent = k.qr ? "Ukázat čárový kód" : "Ukázat QR kód";
+  $("prepnoutKod").hidden = !!foto; $("prepnoutKod").textContent = jeQr(k) ? "Ukázat čárový kód" : "Ukázat QR kód";
+  $("prepnoutFoto").hidden = !k.foto || !kod; $("prepnoutFoto").textContent = foto ? "Ukázat kód" : "Nejde načíst? Ukázat fotku";
+  $(kod ? "zbytek" : "pokladna").append($("doplnitCislo"));
+  $("doplnitCislo").hidden = !k.foto; $("doplnitCislo").textContent = kod ? "Opravit číslo" : "Doplnit číslo a ukázat kód";
 }
 
 function ukaz(k) {
-  otevrena = k;
+  otevrena = k; fotka = false;
   $("jmeno").textContent = k.nazev; $("zbytek").open = false;
   vykresliKod();
   const o = obchod(k.nazev);
@@ -413,7 +423,14 @@ function novaKarta(nazev) {
 $("nNazev").oninput = typPodleObchodu;
 $("nCislo").onkeydown = e => { if (e.key === "Enter") $("ulozit").click(); };
 $("pridat").onclick = () => novaKarta("");
-$("prepnoutKod").onclick = () => { otevrena.qr = !otevrena.qr; ulozit(); vykresliKod(); };
+$("prepnoutKod").onclick = () => { otevrena.qr = !jeQr(otevrena); ulozit(); vykresliKod(); };
+$("prepnoutFoto").onclick = () => { fotka = !fotka; vykresliKod(); };
+$("doplnitCislo").onclick = () => {
+  const cislo = (prompt("Číslo karty " + otevrena.nazev, otevrena.cislo || "") || "").replace(/\s/g, "");
+  if (!cislo) return;
+  if (!platneCislo(cislo)) return alert("Číslo má mít 3 až 40 znaků bez diakritiky.");
+  otevrena.cislo = cislo; fotka = false; ulozit(); vykresliKod();
+};
 $("smazat").onclick = () => {
   if (!confirm("Smazat kartu " + otevrena.nazev + "? Nejde to vrátit.")) return;
   karty = karty.filter(k => k !== otevrena); ulozit(); vykresli(); $("ukaz").close();
@@ -423,7 +440,7 @@ $("ulozit").onclick = async () => {
   const chyba = t => { $("chyba").textContent = t; };
   if (!nazev) return chyba("Napiš, z jakého obchodu karta je.");
   if (!cislo && !soubor) return chyba("Opiš číslo karty, nebo přidej fotku.");
-  if (!soubor && !/^[\x20-\x7e]{3,40}$/.test(cislo)) return chyba("Číslo má mít 3 až 40 znaků bez diakritiky.");
+  if (!soubor && !platneCislo(cislo)) return chyba("Číslo má mít 3 až 40 znaků bez diakritiky.");
   let foto = "";
   try { if (soubor) foto = await zmensi(soubor); } catch { return chyba("Fotku nejde otevřít, zkus jinou."); }
   karty.push({ nazev, cislo, foto, qr: $("nTyp").value === "qr", kredit: "", poznamka: "", barva: BARVY[karty.length % BARVY.length] });

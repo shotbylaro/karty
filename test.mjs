@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const zdroj = readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="kod">(.*?)<\/script>/s)[1];
-const { C128, moduly, kontrolni, tyden, zapnuto, sloucit, qr, obchod } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto, sloucit, qr, obchod };')();
+const { C128, moduly, kontrolni, tyden, zapnuto, sloucit, qr, obchod, jeQr, platneCislo } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto, sloucit, qr, obchod, jeQr, platneCislo };')();
 assert.equal(C128.length, 107);
 assert.equal(new Set(C128).size, 107);
 C128.forEach((v, i) => assert.equal([...v].reduce((s, c) => s + +c, 0), i === 106 ? 13 : 11, `vzor ${i}`));
@@ -31,4 +31,6 @@ assert.equal(obchod('constructor'), undefined);
 for (const o of ['Albert', 'Lidl', 'Kaufland', 'IKEA', 'Orlen Benzina']) assert.equal(obchod(o)?.qr, true, o);
 for (const o of ['Tesco', 'Billa', 'Globus', 'Penny', 'Coop', 'Flop', 'Makro', 'dm', 'Teta', 'Rossmann', 'Dr. Max', 'Benu', 'Knihy Dobrovský', 'Luxor', 'Super Zoo', 'BauMax', 'Mountfield', 'Tchibo', 'Douglas', 'MOL', 'Shell'])
   assert.ok(obchod(o) && !obchod(o).qr, o);
+assert.deepEqual([{ nazev: 'Albert' }, { nazev: 'Tesco' }, { nazev: 'Albert', qr: false }, { nazev: 'Tesco', qr: true }].map(jeQr), [true, false, false, true]);
+assert.deepEqual([undefined, '', 'ř12', '1'.repeat(41), '123'].map(platneCislo), [false, false, false, false, true]);
 console.log('ok');
