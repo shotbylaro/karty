@@ -1,8 +1,8 @@
-// node test.mjs: tabulka Code 128 a EAN-13 z index.html
+// node test.mjs: čárové kódy, QR, týdny a obchody z index.html (čtení QR ověřuje čtečka mimo test)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const zdroj = readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="kod">(.*?)<\/script>/s)[1];
-const { C128, moduly, kontrolni, tyden, zapnuto, sloucit } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto, sloucit };')();
+const { C128, moduly, kontrolni, tyden, zapnuto, sloucit, qr, obchod } = new Function(zdroj + 'return { C128, moduly, kontrolni, tyden, zapnuto, sloucit, qr, obchod };')();
 assert.equal(C128.length, 107);
 assert.equal(new Set(C128).size, 107);
 C128.forEach((v, i) => assert.equal([...v].reduce((s, c) => s + +c, 0), i === 106 ? 13 : 11, `vzor ${i}`));
@@ -20,4 +20,10 @@ assert.ok(zapnuto(u, 1, d('2026-12-27')) && !zapnuto(u, 1, d('2026-12-28')));
 const A = { nazev: 'Albert', cislo: '1' }, B = { nazev: 'dm', cislo: '2' };
 assert.deepEqual(sloucit([A], [{ ...A }, B]), [A, B]);
 assert.deepEqual(sloucit([A], []), [A]); // prázdný telefon zálohu nesmaže
+assert.deepEqual(['1'.repeat(14), '1'.repeat(15), '1'.repeat(42)].map(x => qr(x).length), [21, 25, 29]);
+assert.ok(qr('1'.repeat(42)).flat().every(x => typeof x === 'boolean'));
+assert.throws(() => qr('1'.repeat(43)));
+assert.equal(obchod('lidl')?.nazev, 'Lidl Plus');
+assert.equal(obchod('dmx'), undefined);
+assert.equal(obchod('constructor'), undefined);
 console.log('ok');
