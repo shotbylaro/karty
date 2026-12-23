@@ -25,12 +25,12 @@
   .plocha button:active .ikona { filter:brightness(.75); }
   #dalsi .ikona { background:none !important; border:2px dashed #ffffff8c; }
   .odznak { position:absolute; top:-7px; left:calc(50% + 18px); min-width:24px; height:24px; padding:0 6px; border-radius:12px; background:#e0261b; font-size:14px; font-weight:700; line-height:24px; }
-  #ceka { background:#fff6de; color:var(--tx); border-radius:16px; padding:12px 14px; margin:0 0 10px; font-weight:700; }
+  #ceka { background:#fff6de; color:var(--tx); border-radius:16px; padding:12px 14px; margin:0 0 14px; font-weight:700; }
   #dok { margin-top:auto; padding:14px; border-radius:24px; background:#0d332c; }
   #dok .btn { margin-top:0; border-radius:14px; }
   #dok .btn.tichy { margin-top:10px; background:none; border-color:#ffffff66; color:#fff; }
   body > .note, #dok .note, #dalsiNadpis { color:#d5e5e0; }
-  #dalsiNadpis { font-size:16px; margin:6px 0 0; }
+  #dalsiNadpis { font-size:16px; }
   #dok .note { margin:10px 0 0; text-align:center; }
   .btn { display:block; width:100%; text-align:center; border:1px solid var(--zluta); border-radius:4px; padding:15px; margin-top:12px; font:inherit; font-weight:700; background:var(--zluta); color:var(--tx); text-decoration:none; cursor:pointer; }
   .btn.tichy { background:#fff; border-color:var(--ln); color:var(--tx); }
@@ -39,11 +39,17 @@
   :focus-visible { outline:3px solid var(--zelena); outline-offset:2px; }
   body > :not(dialog) :focus-visible { outline-color:#fff; }
   dialog { width:100%; max-width:560px; max-height:100%; height:100%; margin:0 auto; border:0; padding:max(22px, env(safe-area-inset-top)) 16px 40px; background:#fff; color:var(--tx); overflow-x:hidden; }
-  #jmeno { margin:calc(-1 * max(22px, env(safe-area-inset-top))) -16px 16px; padding:max(22px, env(safe-area-inset-top)) 16px 18px; color:#fff; }
-  #kodPlocha { border:1px solid var(--ln); border-radius:4px; padding:22px 8px; text-align:center; }
-  #kodPlocha svg { width:100%; height:150px; display:block; }
-  #kodPlocha svg.qr { width:min(100%, 320px); height:auto; margin:0 auto; }
-  #kodPlocha img { max-width:100%; max-height:55vh; }
+  /* kód zabere celou obrazovku, dole kouká jen rozbalení se zbytkem */
+  #pokladna { min-height:calc(100% - 40px); display:flex; flex-direction:column; }
+  #pokladna header { display:flex; align-items:center; justify-content:space-between; }
+  #jmeno { margin:0; }
+  #krizek { width:48px; height:48px; border:0; background:none; color:var(--tx); font-size:34px; line-height:1; cursor:pointer; }
+  #kodPlocha { margin:auto 0; text-align:center; }
+  #kodPlocha svg { width:100%; height:220px; display:block; }
+  #kodPlocha svg.qr { height:auto; }
+  #kodPlocha img { max-width:100%; max-height:75vh; }
+  #pokladna .note { text-align:center; margin:12px 0 0; }
+  summary { padding:14px 0; font-weight:700; cursor:pointer; }
   #cisloText { font:600 18px ui-monospace, Menlo, monospace; margin-top:10px; letter-spacing:1px; }
   .ukol { display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--ln); padding:12px 2px; }
   .ukol label { flex:1; display:flex; align-items:center; gap:12px; margin:0; font-size:16px; font-weight:400; }
@@ -64,11 +70,13 @@
 </head>
 <body>
 <h1>Karty</h1>
-<p id="ceka" hidden></p>
-<p class="note" id="prazdno">Zatím tu nic není. Klepni na obchod a přidej jeho kartu.</p>
+<p class="note" id="prazdno">Klepni na obchod a opiš číslo své karty. Najdeš ho na plastové kartě u čárového kódu, nebo po přihlášení na webu či v aplikaci obchodu.</p>
 <div id="seznam" class="plocha"></div>
-<h2 id="dalsiNadpis">Přidat další obchod</h2>
-<div id="dalsi" class="plocha"></div>
+<p id="ceka" hidden></p>
+<details id="dalsiBox">
+  <summary id="dalsiNadpis">Přidat další obchod</summary>
+  <div id="dalsi" class="plocha"></div>
+</details>
 <div id="dok">
   <button type="button" class="btn" id="pridat">Přidat jinou kartu</button>
   <button type="button" class="btn tichy" id="zapnoutZalohu">Zapnout zálohu</button>
@@ -76,10 +84,14 @@
 </div>
 
 <dialog id="ukaz">
-  <h2 id="jmeno"></h2>
-  <div id="kodPlocha"></div>
-  <p class="note">U pokladny si zesvětli displej.</p>
-  <button type="button" class="btn tichy" id="prepnoutKod"></button>
+  <div id="pokladna">
+    <header><h2 id="jmeno"></h2><button type="button" id="krizek" aria-label="Zavřít" data-zavrit>×</button></header>
+    <div id="kodPlocha"></div>
+    <p class="note">U pokladny si zesvětli displej.</p>
+    <button type="button" class="btn tichy" id="prepnoutKod"></button>
+  </div>
+  <details id="zbytek">
+  <summary>Kupony, body a poznámka</summary>
   <a class="btn" id="kupony" target="_blank" rel="noopener noreferrer"></a>
   <p class="note" id="kuponyNote"></p>
   <h3>K zapnutí tento týden</h3>
@@ -92,28 +104,34 @@
   <label for="poznamka">Poznámka nebo akce</label>
   <input id="poznamka" placeholder="např. kupon do pátku">
   <a class="btn tichy" id="letak" target="_blank" rel="noopener noreferrer">Najít leták ↗</a>
-  <button type="button" class="btn" data-zavrit>Zavřít</button>
   <button type="button" class="btn tichy" id="smazat">Smazat kartu</button>
+  </details>
 </dialog>
 
 <dialog id="nova">
-  <h2>Nová karta</h2>
-  <label for="nNazev">Obchod</label>
-  <input id="nNazev" list="obchody" autocomplete="off">
-  <datalist id="obchody"><option>Albert</option><option>Lidl Plus</option><option>Kaufland</option><option>Billa</option><option>Tesco Clubcard</option><option>dm</option><option>Teta</option><option>Rossmann</option><option>Ikea Family</option><option>Decathlon</option></datalist>
+  <h2 id="novaNadpis"></h2>
+  <div id="nObchod">
+    <label for="nNazev">Obchod</label>
+    <input id="nNazev" list="obchody" autocomplete="off">
+    <datalist id="obchody"></datalist>
+  </div>
   <label for="nCislo">Číslo karty</label>
-  <input id="nCislo" autocomplete="off">
-  <label for="nTyp">Kód u pokladny</label>
-  <select id="nTyp"><option value="">čárový kód</option><option value="qr">QR kód</option></select>
-  <label for="nFoto">Nebo snímek kódu z aplikace obchodu</label>
-  <input id="nFoto" type="file" accept="image/*">
+  <input id="nCislo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+  <p class="note" id="nQr">Tenhle obchod čte QR kód a ten může obsahovat něco jiného než číslo na kartě. Jistější je přidat snímek QR kódu.</p>
+  <details id="nVic">
+    <summary>Snímek kódu nebo jiný typ</summary>
+    <label for="nFoto">Snímek kódu místo čísla</label>
+    <input id="nFoto" type="file" accept="image/*">
+    <label for="nTyp">Kód u pokladny</label>
+    <select id="nTyp"><option value="">čárový kód</option><option value="qr">QR kód</option></select>
+  </details>
   <p class="note" id="chyba" role="alert"></p>
   <button type="button" class="btn" id="ulozit">Uložit kartu</button>
   <button type="button" class="btn tichy" data-zavrit>Zrušit</button>
 </dialog>
 
 <script id="kod">
-// Čárové kódy bez knihovny: EAN-13 pro platné 13místné číslo, jinak Code 128 B.
+// Čárové kódy bez knihovny: EAN-13 pro platné 13místné číslo, jinak Code 128 (samé číslice hustší sadou C, ostatní B).
 const C128 = "212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112".split(" ");
 const L = "0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011".split(" ");
 const PARITA = "LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL".split(" ");
@@ -180,7 +198,7 @@ function svgQr(text) {
   return `<svg class="qr" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="QR kód"><path fill="#000" d="${cesta}"/></svg>`;
 }
 
-// Obchody poznáme podle prvního slova názvu karty. app = číslo v App Store, web = kupony jdou zapnout i na webu.
+// Obchody poznáme podle prvního slova názvu karty. app = číslo v App Store (nemusí být), web = kupony jdou zapnout i na webu.
 const OBCHODY = {
   albert: { nazev: "Albert", barva: "#0a6ebd", app: 1487977886, qr: true },
   kaufland: { nazev: "Kaufland", barva: "#d3161d", app: 1087780386, web: "https://muj.kaufland.cz", qr: true },
@@ -190,8 +208,25 @@ const OBCHODY = {
   dm: { nazev: "dm", barva: "#4a2f8a", app: 1186271926 },
   teta: { nazev: "Teta", barva: "#c2187a", app: 768224707 },
   rossmann: { nazev: "Rossmann", barva: "#b3122e", app: 1456769229 },
-  ikea: { nazev: "Ikea Family", barva: "#0b5a9e", app: 1452164827 },
+  ikea: { nazev: "Ikea Family", barva: "#0b5a9e", app: 1452164827, qr: true },
   decathlon: { nazev: "Decathlon", barva: "#3643ba", app: 1168607403 },
+  globus: { nazev: "Globus", barva: "#c75a00" },
+  penny: { nazev: "Penny", barva: "#b3141b" },
+  coop: { nazev: "Coop", barva: "#c2410c" },
+  flop: { nazev: "Flop", barva: "#a61e4d" },
+  makro: { nazev: "Makro", barva: "#12357a" },
+  "dr.": { nazev: "Dr. Max", barva: "#2b7a2f" },
+  benu: { nazev: "Benu", barva: "#00796b" },
+  knihy: { nazev: "Knihy Dobrovský", barva: "#8c2f1b" },
+  luxor: { nazev: "Luxor", barva: "#7a1f3d" },
+  super: { nazev: "Super Zoo", barva: "#3f7d20" },
+  baumax: { nazev: "BauMax", barva: "#b23a0e" },
+  mountfield: { nazev: "Mountfield", barva: "#1b6b35" },
+  tchibo: { nazev: "Tchibo", barva: "#1f3a5f" },
+  douglas: { nazev: "Douglas", barva: "#2f6f73" },
+  orlen: { nazev: "Orlen Benzina", barva: "#c81e1e", qr: true },
+  mol: { nazev: "MOL", barva: "#4d7c0f" },
+  shell: { nazev: "Shell", barva: "#a86a00" },
 };
 const klicObchodu = nazev => nazev.trim().toLowerCase().split(/\s+/)[0];
 const obchod = nazev => Object.hasOwn(OBCHODY, klicObchodu(nazev)) ? OBCHODY[klicObchodu(nazev)] : undefined;
@@ -204,7 +239,11 @@ function moduly(cislo) {
     const leva = [...cislo.slice(1, 7)].map((d, i) => PARITA[cislo[0]][i] === "L" ? L[d] : G(d)).join("");
     return "101" + leva + "01010" + [...cislo.slice(7)].map(R).join("") + "101";
   }
-  const hodnoty = [104, ...[...cislo].map(c => c.charCodeAt(0) - 32)];
+  const B = t => [...t].map(c => c.charCodeAt(0) - 32);
+  // sada C: dvojice číslic, lichá poslední číslice po přepnutí (100) do sady B
+  const hodnoty = /^\d{4,}$/.test(cislo)
+    ? [105, ...cislo.match(/\d\d/g).map(Number), ...(cislo.length % 2 ? [100, ...B(cislo.slice(-1))] : [])]
+    : [104, ...B(cislo)];
   hodnoty.push(hodnoty.reduce((s, h, i) => s + h * Math.max(i, 1), 0) % 103, 106);
   return hodnoty.map(h => [...C128[h]].map((s, i) => (i % 2 ? "0" : "1").repeat(+s)).join("")).join("");
 }
@@ -295,8 +334,9 @@ function vykresli() {
   $("seznam").replaceChildren(...karty.map(k => ikona(k.nazev, barva(k), ceka(k), () => ukaz(k))));
   const mam = new Set(karty.map(k => klicObchodu(k.nazev)));
   $("dalsi").replaceChildren(...Object.entries(OBCHODY).filter(([klic]) => !mam.has(klic)).map(([, o]) => ikona(o.nazev, o.barva, 0, () => novaKarta(o.nazev), "Přidat kartu " + o.nazev)));
-  $("dalsiNadpis").hidden = !$("dalsi").children.length;
+  $("dalsiBox").hidden = !$("dalsi").children.length;
   $("prazdno").hidden = karty.length > 0;
+  if (!karty.length) $("dalsiBox").open = true;
 }
 
 function vykresliUkoly() {
@@ -321,11 +361,12 @@ function vykresliKod() {
 
 function ukaz(k) {
   otevrena = k;
-  $("jmeno").textContent = k.nazev; $("jmeno").style.background = barva(k);
+  $("jmeno").textContent = k.nazev; $("zbytek").open = false;
   vykresliKod();
   const o = obchod(k.nazev);
-  $("kupony").hidden = $("kuponyNote").hidden = !o;
-  if (o) {
+  const kupony = !!(o?.web || o?.app);
+  $("kupony").hidden = $("kuponyNote").hidden = !kupony;
+  if (kupony) {
     $("kupony").href = o.web || "https://apps.apple.com/cz/app/id" + o.app;
     $("kupony").textContent = o.web ? "Zapnout kupony na webu" : "Zapnout v aplikaci " + o.nazev;
     $("kuponyNote").textContent = o.web ? "Na webu se přihlas svým účtem." : "Otevře se App Store, tam klepni na Otevřít.";
@@ -333,7 +374,7 @@ function ukaz(k) {
   $("kredit").value = k.kredit || ""; $("poznamka").value = k.poznamka || "";
   $("letak").href = "https://www.google.com/search?q=" + encodeURIComponent(k.nazev + " leták");
   $("den").value = den(k); $("novyUkol").value = ""; vykresliUkoly();
-  $("ukaz").showModal();
+  $("ukaz").showModal(); $("ukaz").scrollTop = 0;
 }
 
 async function zmensi(soubor) {
@@ -359,12 +400,18 @@ $("zapnoutZalohu").onclick = () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { zalohuj(); vykresli(); if ($("ukaz").open) vykresliUkoly(); } });
 document.querySelectorAll("[data-zavrit]").forEach(b => b.onclick = () => b.closest("dialog").close());
-const typPodleObchodu = () => { $("nTyp").value = obchod($("nNazev").value)?.qr ? "qr" : ""; };
+$("obchody").replaceChildren(...Object.values(OBCHODY).map(o => new Option(o.nazev)));
+const typPodleObchodu = () => {
+  const jeQr = !!obchod($("nNazev").value)?.qr;
+  $("nTyp").value = jeQr ? "qr" : ""; $("nQr").hidden = !jeQr; $("nVic").open = jeQr;
+};
 function novaKarta(nazev) {
+  $("novaNadpis").textContent = nazev || "Nová karta"; $("nObchod").hidden = !!nazev;
   $("nNazev").value = nazev; $("nCislo").value = $("nFoto").value = $("chyba").textContent = ""; typPodleObchodu();
   $("nova").showModal(); $(nazev ? "nCislo" : "nNazev").focus();
 }
 $("nNazev").oninput = typPodleObchodu;
+$("nCislo").onkeydown = e => { if (e.key === "Enter") $("ulozit").click(); };
 $("pridat").onclick = () => novaKarta("");
 $("prepnoutKod").onclick = () => { otevrena.qr = !otevrena.qr; ulozit(); vykresliKod(); };
 $("smazat").onclick = () => {
@@ -381,7 +428,7 @@ $("ulozit").onclick = async () => {
   try { if (soubor) foto = await zmensi(soubor); } catch { return chyba("Fotku nejde otevřít, zkus jinou."); }
   karty.push({ nazev, cislo, foto, qr: $("nTyp").value === "qr", kredit: "", poznamka: "", barva: BARVY[karty.length % BARVY.length] });
   if (!ulozit()) { karty.pop(); return chyba("V telefonu už není místo. Smaž starou kartu s fotkou."); }
-  vykresli(); $("nova").close();
+  $("dalsiBox").open = false; vykresli(); $("nova").close();
 };
 vykresli(); zalohuj();
 </script>
